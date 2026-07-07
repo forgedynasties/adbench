@@ -30,17 +30,17 @@ partial result instead of taking down the run.
 
 ## Features
 
-- 📱 **Fleet-parallel** — one goroutine per device, bounded worker pool, per-device isolation.
-- 🧪 **Declarative suites** — tests-as-YAML, versionable, no recompile to change what runs.
-- 📊 **Performance collectors** out of the box:
+- **Fleet-parallel** — one goroutine per device, bounded worker pool, per-device isolation.
+- **Declarative suites** — tests-as-YAML, versionable, no recompile to change what runs.
+- **Performance collectors** out of the box:
   - `applaunch` — cold-start latency via `am start -W` (TotalTime / WaitTime, min→p99).
   - `resource` — CPU %, PSS memory, SoC/battery temperature, battery level over a workload.
   - `gfxinfo` — jank %, frame-time percentiles (p50/p90/p95/p99) via `dumpsys gfxinfo`.
   - `monkey` — deterministic (seeded) stress runs that capture **crashes + logcat** as first-class results.
-- 🗄️ **Historical store** — pure-Go SQLite (no CGO), so the binary stays a single file.
-- 🔬 **Regression diffs** — `adbench diff <baseline> <candidate>` flags any metric past a threshold and lists new crashes.
-- 📤 **Outputs** — terminal table, JSON (for CI), and a self-contained HTML report.
-- 🧷 **Robust by design** — context timeouts, bounded retries, disconnect quarantine.
+- **Historical store** — pure-Go SQLite (no CGO), so the binary stays a single file.
+- **Regression diffs** — `adbench diff <baseline> <candidate>` flags any metric past a threshold and lists new crashes.
+- **Outputs** — terminal table, JSON (for CI), and a self-contained HTML report.
+- **Robust by design** — context timeouts, bounded retries, disconnect quarantine.
 
 ## Install
 
