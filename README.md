@@ -123,6 +123,48 @@ devices:
 
 Unknown keys and unknown test types are rejected at load time, so typos fail fast.
 
+### Long-running crash soak
+
+To find crashes over a sustained period, give `monkey` a `duration` instead of a fixed
+`events` count. It runs monkey in batches until the wall-clock target elapses, accumulating
+every crash across the whole window; `ignore_crashes` keeps each batch going past a crash
+instead of aborting at the first one. The per-test `timeout` is auto-extended past the
+`duration`, so a 10-minute soak won't be cancelled by a forgotten timeout. See
+[`examples/soak.yaml`](examples/soak.yaml).
+
+```yaml
+- type: monkey
+  name: 10min-soak
+  packages: [com.example.app]
+  duration: 10m            # run for ten minutes, not a fixed event count
+  throttle: 50ms
+  seed: 42
+  ignore_crashes: true     # collect every crash, don't stop at the first
+  capture_logcat: true
+```
+
+### Safety on wireless devices
+
+`monkey` is a UI fuzzer — it taps randomly. If it reaches the connectivity settings it can
+toggle **Wi-Fi or airplane mode**, and on a device attached over **wireless adb** that
+instantly severs the debug link. adbench defends against this:
+
+- **Guard (default):** monkey-driven tests (`monkey`, or `gfxinfo` with a monkey workload)
+  targeting connectivity packages (`com.android.settings`, `com.android.systemui`,
+  `com.android.phone`, …) are **skipped on wireless devices** with a clear reason. Point
+  monkey at *your* app, or pass `--allow-connectivity-risk` / `allow_connectivity_risk: true`
+  to override.
+- **Radio hardening (default, wireless):** before a run, Wi-Fi is removed from
+  `airplane_mode_radios` and restored afterward, so an airplane-mode toggle (e.g. via the
+  quick-settings shade) cannot drop Wi-Fi.
+- **USB is safest.** A USB-attached device is immune to Wi-Fi/airplane toggles — prefer it
+  for stress/soak runs. There is a small residual risk on wireless from a *direct* Wi-Fi
+  toggle that no software guard can fully eliminate.
+
+If a wireless device does drop mid-run, the watchdog quarantines it (partial run preserved)
+and the other devices continue. Recover a dropped device by turning airplane mode off / Wi-Fi
+on at the device, then `adb disconnect <serial> && adb connect <serial>`.
+
 ### Test types &amp; the numbers they produce
 
 | Type        | Mechanism                                        | Metrics |
@@ -130,7 +172,7 @@ Unknown keys and unknown test types are rejected at load time, so typos fail fas
 | `applaunch` | `am start -W -S` per package, N cold iterations  | `*_total_ms`, `*_wait_ms` (min/mean/p50/p90/p95/p99/max) |
 | `resource`  | interval sampling while the app runs             | `cpu_pct`, `mem_pss_mb`, `soc_temp_c`, `batt_temp_c`, `batt_level_pct` (mean/max/p90) + raw time series |
 | `gfxinfo`   | `dumpsys gfxinfo` reset → workload → framestats  | `gfx_total_frames`, `gfx_janky_frames`, `gfx_jank_pct`, `gfx_frame_p{50,90,95,99}_ms` |
-| `monkey`    | seeded `monkey` stress, parse crashes + logcat   | `monkey_events_injected`, `monkey_crashes`, plus stored `crashes` (package, kind, seed, stacktrace, logcat) |
+| `monkey`    | seeded `monkey` stress (fixed `events` or a `duration` soak), parse crashes + logcat | `monkey_events_injected`, `monkey_crashes`, `monkey_duration_s`, plus stored `crashes` (package, kind, seed, stacktrace, logcat) |
 | `shell`     | timed raw `adb shell` command (smoke test)       | `shell_ms` |
 
 ## Commands
@@ -138,7 +180,7 @@ Unknown keys and unknown test types are rejected at load time, so typos fail fas
 | Command | Purpose |
 |---------|---------|
 | `adbench devices [--json] [--enrich=false]` | List attached devices, indexed by transport id. |
-| `adbench run --suite S [--db D] [--build ID] [--concurrency N] [--json] [--html F]` | Run a suite across matching devices. |
+| `adbench run --suite S [--db D] [--build ID] [--concurrency N] [--json] [--html F] [--allow-connectivity-risk]` | Run a suite across matching devices. |
 | `adbench report [--build ID] [--json] [--html F]` | Render stored results for a build (defaults to latest). |
 | `adbench diff <baseline> <candidate> [--threshold PCT] [--json]` | Flag regressions and new crashes between two builds. |
 
