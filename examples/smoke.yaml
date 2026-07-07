@@ -1,0 +1,17 @@
+# Minimal suite to verify the full run→store→report pipeline quickly.
+suite: smoke
+defaults:
+  iterations: 3
+  timeout: 60s
+  retries: 1
+tests:
+  - type: shell
+    name: uptime
+    command: "cat /proc/uptime"
+  - type: applaunch
+    name: settings-launch
+    package: com.android.settings
+    iterations: 3
+    cold: true
+devices:
+  filter: all

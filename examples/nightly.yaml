@@ -1,0 +1,39 @@
+# Fuller regression suite exercising every collector. Tune iterations/events
+# and timeouts to your build cadence; monkey duration scales with events.
+suite: nightly-regression
+defaults:
+  iterations: 5
+  timeout: 120s
+  retries: 2
+tests:
+  - type: applaunch
+    name: settings-cold-launch
+    package: com.android.settings
+    cold: true
+    iterations: 5
+
+  - type: resource
+    name: settings-resource
+    package: com.android.settings
+    duration: 15s
+    interval: 1s
+
+  - type: gfxinfo
+    name: settings-jank
+    package: com.android.settings
+    workload:
+      type: monkey
+      events: 300
+      seed: 42
+
+  - type: monkey
+    name: settings-stress
+    packages: [com.android.settings]
+    events: 800
+    throttle: 20ms
+    seed: 42
+    capture_logcat: true
+    timeout: 180s
+
+devices:
+  filter: all
