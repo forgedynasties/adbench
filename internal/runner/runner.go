@@ -151,8 +151,29 @@ func (r *Runner) runDevice(ctx context.Context, suite *config.Suite, cases []tes
 	}
 	dr.RunID = runID
 
+	// Wireless safety: keep the debug link from being severed by a radio toggle
+	// during any test on this device. Restored when the device run ends.
+	restore := r.hardenWireless(ctx, d)
+	defer restore()
+	if d.Wireless() && suiteHasMonkey(suite) {
+		log.Warn("wireless device + monkey: a direct Wi-Fi toggle can still drop the link; USB is safest for stress/soak runs")
+	}
+
 	for i, tc := range cases {
 		spec := suite.Tests[i]
+
+		// Safety guard: never fuzz connectivity settings on a wireless device —
+		// that is what severs the adb-over-TCP link. Skip with a clear reason
+		// instead of running it.
+		if reason, blocked := connectivityGuard(d, spec, suite.AllowConnectivityRisk); blocked {
+			log.Warn("skipping connectivity-risky test on wireless device", "test", spec.Label(), "reason", reason)
+			rec := store.ResultRecord{TestType: tc.Type(), Label: tc.Label(), Status: "skipped", Err: reason}
+			if serr := r.store.SaveResult(runID, rec); serr != nil {
+				log.Error("save skipped result", "err", serr)
+			}
+			dr.Results = append(dr.Results, TestResult{Type: tc.Type(), Label: tc.Label(), Status: "skipped", Err: reason})
+			continue
+		}
 
 		// Watchdog: re-resolve the device (fresh transport id) before each test.
 		// A disconnected device is quarantined with a partial run, never

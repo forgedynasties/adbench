@@ -21,6 +21,7 @@ func newRunCmd() *cobra.Command {
 		concurrency int
 		htmlPath    string
 		asJSON      bool
+		allowRisk   bool
 	)
 	cmd := &cobra.Command{
 		Use:   "run",
@@ -29,6 +30,9 @@ func newRunCmd() *cobra.Command {
 			suite, err := config.Load(suitePath)
 			if err != nil {
 				return err
+			}
+			if allowRisk {
+				suite.AllowConnectivityRisk = true
 			}
 			client, err := adb.New()
 			if err != nil {
@@ -94,6 +98,8 @@ func newRunCmd() *cobra.Command {
 	cmd.Flags().IntVarP(&concurrency, "concurrency", "c", 0, "max devices tested at once (0 = unbounded)")
 	cmd.Flags().StringVar(&htmlPath, "html", "", "also write an HTML report to this path")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print JSON instead of a table")
+	cmd.Flags().BoolVar(&allowRisk, "allow-connectivity-risk", false,
+		"allow monkey to fuzz connectivity settings on wireless devices (can sever adb; USB recommended)")
 	_ = cmd.MarkFlagRequired("suite")
 	return cmd
 }

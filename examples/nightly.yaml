@@ -18,17 +18,21 @@ tests:
     duration: 15s
     interval: 1s
 
+  # gfxinfo and monkey FUZZ the UI. Point them at YOUR app under test — never at
+  # com.android.settings / SystemUI, because monkey can flip Wi-Fi or airplane
+  # mode. On wireless (adb connect) devices that severs the debug link, so
+  # adbench blocks monkey-driven tests against connectivity settings by default.
   - type: gfxinfo
-    name: settings-jank
-    package: com.android.settings
+    name: app-jank
+    package: com.example.app        # <-- replace with your package
     workload:
       type: monkey
       events: 300
       seed: 42
 
   - type: monkey
-    name: settings-stress
-    packages: [com.android.settings]
+    name: app-stress
+    packages: [com.example.app]      # <-- replace with your package
     events: 800
     throttle: 20ms
     seed: 42

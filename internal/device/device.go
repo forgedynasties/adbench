@@ -1,7 +1,10 @@
 // Package device defines the model for an ADB-attached device and its state.
 package device
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // State is the adb connection state reported by `adb devices`.
 type State string
@@ -42,4 +45,15 @@ type Device struct {
 // String renders a compact one-line identity.
 func (d Device) String() string {
 	return fmt.Sprintf("%s (%s/%s t%d)", d.Serial, d.Product, d.Model, d.TransportID)
+}
+
+// Wireless reports whether the device is attached over TCP/IP (`adb connect`),
+// as opposed to USB or an emulator. This matters for safety: on a wireless
+// device, anything that toggles Wi-Fi or airplane mode (e.g. a monkey run that
+// reaches the connectivity settings) instantly severs the debug link.
+//
+// Wireless serials are "host:port" (contain a colon); USB serials are bare
+// hardware serials and emulator serials look like "emulator-NNNN".
+func (d Device) Wireless() bool {
+	return strings.Contains(d.Serial, ":") && !strings.HasPrefix(d.Serial, "emulator-")
 }
