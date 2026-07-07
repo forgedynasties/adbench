@@ -23,10 +23,12 @@ runs a declarative suite concurrently on every attached device, stores results i
 and tells you what got faster or slower between two builds — and whether anything started
 crashing.
 
-It is built for **wireless `adb` fleets** (`10.32.x.x:5555`), where devices drop and
-reconnect: every command is wrapped with timeouts and bounded retries, a watchdog
-re-resolves devices between tests, and a device that disconnects is **quarantined** with a
-partial result instead of taking down the run.
+It works with **any device that shows a transport id** in `adb devices -l` — USB or
+wireless, physical or emulator. Devices are indexed by transport id and keyed on their
+stable serial, so mixed fleets and reconnects are handled uniformly: every command is
+wrapped with timeouts and bounded retries, a watchdog re-resolves devices between tests,
+and a device that disconnects is **quarantined** with a partial result instead of taking
+down the run.
 
 ## Features
 
@@ -156,8 +158,9 @@ internal/store/       pure-Go SQLite schema, writers, and report/diff queries
 internal/report/      table · json · html renderers + regression diff engine
 ```
 
-**Identity.** Wireless `transport_id`s change on reconnect, so persistent records are keyed
-on the device **serial**; the transport id is re-resolved fresh before every test.
+**Identity.** A device's `transport_id` can change on reconnect, so persistent records are
+keyed on the device **serial** (stable for both USB and wireless devices); the transport id
+is re-resolved fresh before every test.
 
 **Robustness.** The runner re-polls `adb devices` between tests (the watchdog). A device
 that is gone or not `device`-ready is quarantined — its run is marked partial and the other
