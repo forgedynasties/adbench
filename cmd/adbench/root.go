@@ -26,6 +26,9 @@ func newRootCmd() *cobra.Command {
 	root.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "enable debug logging")
 
 	root.AddCommand(newDevicesCmd())
+	root.AddCommand(newRunCmd())
+	root.AddCommand(newReportCmd())
+	root.AddCommand(newDiffCmd())
 	root.AddCommand(newVersionCmd())
 	return root
 }
