@@ -39,6 +39,13 @@ func (s *Suite) applyDefaults() {
 		if t.Retries == 0 {
 			t.Retries = s.Defaults.Retries
 		}
+		// A duration-bounded test (resource sampling, monkey soak) must be given
+		// a timeout longer than the work itself, or the runner would cancel it
+		// mid-run. Auto-extend to duration + a 1-minute grace so a long soak does
+		// not silently fail on a forgotten timeout.
+		if t.Duration > 0 && t.Timeout <= t.Duration {
+			t.Timeout = Duration(t.Duration.D() + time.Minute)
+		}
 	}
 }
 

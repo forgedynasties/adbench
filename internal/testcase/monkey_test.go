@@ -1,6 +1,12 @@
 package testcase
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/cd4li/adbench/internal/config"
+)
 
 const monkeyCrashOutput = `:Monkey: seed=42 count=500
     // Sending event #0
@@ -41,6 +47,41 @@ func TestParseANR(t *testing.T) {
 	crashes := (&monkeyTest{}).parseCrashes(out, 7)
 	if len(crashes) != 1 || crashes[0].Kind != "ANR" {
 		t.Fatalf("expected 1 ANR, got %+v", crashes)
+	}
+}
+
+func TestMonkeyBaseArgsSoak(t *testing.T) {
+	mt := &monkeyTest{spec: config.TestSpec{
+		Type:          "monkey",
+		Packages:      []string{"com.example.app"},
+		Seed:          42,
+		Duration:      config.Duration(10 * time.Minute),
+		IgnoreCrashes: true,
+	}}
+	args := strings.Join(mt.baseArgs(), " ")
+	for _, want := range []string{
+		"-p com.example.app", "-s 42",
+		"--throttle 50", // default pacing applied in soak mode
+		"--ignore-crashes", "--ignore-timeouts", "--monitor-native-crashes",
+	} {
+		if !strings.Contains(args, want) {
+			t.Errorf("baseArgs missing %q; got: %s", want, args)
+		}
+	}
+	// The event count is appended per-batch, not by baseArgs.
+	if strings.HasSuffix(args, "-v -v ") || strings.Contains(args, "2000") {
+		t.Errorf("baseArgs should not include an event count: %s", args)
+	}
+}
+
+func TestMonkeyBaseArgsFixedCountNoIgnore(t *testing.T) {
+	mt := &monkeyTest{spec: config.TestSpec{Type: "monkey", Package: "com.example.app", Events: 5000}}
+	args := strings.Join(mt.baseArgs(), " ")
+	if strings.Contains(args, "--ignore-crashes") {
+		t.Errorf("fixed-count run should abort on crash by default: %s", args)
+	}
+	if strings.Contains(args, "--throttle") {
+		t.Errorf("no throttle should be set when unspecified and not a soak: %s", args)
 	}
 }
 

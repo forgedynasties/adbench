@@ -38,6 +38,12 @@ type Suite struct {
 	Defaults Defaults     `yaml:"defaults"`
 	Tests    []TestSpec   `yaml:"tests"`
 	Devices  DeviceFilter `yaml:"devices"`
+
+	// AllowConnectivityRisk opts out of the safety guard that blocks
+	// monkey-driven tests against connectivity settings on wireless devices.
+	// Only set this for USB-attached fleets or when you accept that a run may
+	// sever a wireless adb link. Overridable via --allow-connectivity-risk.
+	AllowConnectivityRisk bool `yaml:"allow_connectivity_risk"`
 }
 
 // Defaults apply to every test unless overridden on the test itself.
@@ -74,7 +80,8 @@ type TestSpec struct {
 	// applaunch
 	Cold bool `yaml:"cold"`
 
-	// resource
+	// resource sampling window; also a soak target for monkey (run until the
+	// duration elapses instead of a fixed event count).
 	Duration Duration `yaml:"duration"`
 	Interval Duration `yaml:"interval"`
 
@@ -83,6 +90,9 @@ type TestSpec struct {
 	Throttle      Duration `yaml:"throttle"`
 	Seed          int      `yaml:"seed"`
 	CaptureLogcat bool     `yaml:"capture_logcat"`
+	// IgnoreCrashes keeps monkey running after a crash/ANR (soak mode) instead
+	// of aborting at the first one, so a long run collects every crash.
+	IgnoreCrashes bool `yaml:"ignore_crashes"`
 
 	// gfxinfo drives an optional workload before reading framestats.
 	Workload *Workload `yaml:"workload"`

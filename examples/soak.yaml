@@ -1,0 +1,28 @@
+# Long-running crash soak: hammer the app with monkey for a fixed wall-clock
+# duration and collect every crash/ANR that occurs over the whole window.
+#
+# `duration` runs monkey in batches until the time elapses (not a fixed event
+# count). `ignore_crashes` keeps each batch going past a crash instead of
+# aborting at the first one, so a 10-minute run reports all crashes, not just
+# the first. The per-test timeout is auto-extended past the duration.
+#
+# SAFETY: monkey fuzzes the UI and can toggle Wi-Fi / airplane mode. On a device
+# connected over WIRELESS adb that drops the debug link mid-run. So:
+#   * Point `packages` at YOUR app, not com.android.settings / SystemUI.
+#   * For long stress/soak runs, connect the device over USB — it is immune to
+#     Wi-Fi/airplane toggles. adbench blocks monkey against connectivity
+#     settings on wireless devices unless you pass --allow-connectivity-risk.
+suite: crash-soak
+defaults:
+  retries: 0            # never re-run a long soak on a transient hiccup
+tests:
+  - type: monkey
+    name: 10min-soak
+    packages: [com.example.app]   # <-- replace with your package
+    duration: 10m
+    throttle: 50ms       # pacing between injected events
+    seed: 42             # reproducible; change to vary the event stream
+    ignore_crashes: true # keep going and collect every crash
+    capture_logcat: true
+devices:
+  filter: all

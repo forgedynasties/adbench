@@ -37,6 +37,32 @@ tests:
 	}
 }
 
+func TestTimeoutAutoExtendedForDuration(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "s.yaml")
+	// 10-minute soak with the default 2-minute timeout would otherwise be
+	// cancelled mid-run; applyDefaults must extend the timeout past the duration.
+	writeFile(t, path, `
+suite: soak
+tests:
+  - type: monkey
+    package: com.example.app
+    duration: 10m
+    ignore_crashes: true
+`)
+	s, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	tmo := s.Tests[0].Timeout.D()
+	if tmo <= s.Tests[0].Duration.D() {
+		t.Fatalf("timeout %v not extended past duration %v", tmo, s.Tests[0].Duration.D())
+	}
+	if !s.Tests[0].IgnoreCrashes {
+		t.Error("ignore_crashes should be true")
+	}
+}
+
 func TestValidateRejectsUnknownType(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "s.yaml")
