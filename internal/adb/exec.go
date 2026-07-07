@@ -6,6 +6,7 @@ package adb
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os/exec"
@@ -17,10 +18,20 @@ import (
 // Client invokes the adb binary. The zero value is not usable; use New.
 type Client struct {
 	Path    string        // path to adb binary
-	Timeout time.Duration // per-invocation deadline
+	Timeout time.Duration // per-invocation ceiling; 0 = honor caller context only
 	Retries int           // extra attempts on failure (0 = single attempt)
 	Backoff time.Duration // base delay between retries (grows linearly)
 	Log     *slog.Logger
+}
+
+// withTimeout derives a per-attempt context honoring c.Timeout when set,
+// otherwise passing the caller's context through unchanged. Long-running tests
+// (monkey, resource sampling) set their own deadline and want Timeout=0.
+func (c *Client) withTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
+	if c.Timeout <= 0 {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeout(ctx, c.Timeout)
 }
 
 // New returns a Client with sensible defaults, discovering adb on PATH.
@@ -57,6 +68,35 @@ func (c *Client) Getprop(ctx context.Context, transportID int, prop string) (str
 	return strings.TrimSpace(out), err
 }
 
+// RunRaw runs `adb <args...>` exactly once (no retry) and returns combined
+// stdout, the process exit code, and an error only for non-exit failures
+// (context cancellation, binary-not-found). A non-zero exit is reported via
+// exitCode with a nil error, so callers like the monkey stress test can treat a
+// crash-induced non-zero exit as data rather than a failure.
+func (c *Client) RunRaw(ctx context.Context, args ...string) (stdout string, exitCode int, err error) {
+	runCtx, cancel := c.withTimeout(ctx)
+	defer cancel()
+	cmd := exec.CommandContext(runCtx, c.Path, args...)
+	var out, stderr bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &stderr
+	err = cmd.Run()
+	if err == nil {
+		return out.String(), 0, nil
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		return out.String() + stderr.String(), exitErr.ExitCode(), nil
+	}
+	return out.String(), -1, fmt.Errorf("adb %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+}
+
+// RunTransportRaw is RunRaw targeted at one device by transport id.
+func (c *Client) RunTransportRaw(ctx context.Context, transportID int, args ...string) (string, int, error) {
+	full := append([]string{"-t", strconv.Itoa(transportID)}, args...)
+	return c.RunRaw(ctx, full...)
+}
+
 // run performs the invocation with per-attempt timeout and bounded retry.
 func (c *Client) run(ctx context.Context, args []string) (string, error) {
 	var lastErr error
@@ -72,7 +112,7 @@ func (c *Client) run(ctx context.Context, args []string) (string, error) {
 			}
 		}
 
-		attemptCtx, cancel := context.WithTimeout(ctx, c.Timeout)
+		attemptCtx, cancel := c.withTimeout(ctx)
 		cmd := exec.CommandContext(attemptCtx, c.Path, args...)
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout = &stdout
